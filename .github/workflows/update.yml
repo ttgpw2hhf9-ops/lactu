@@ -2,7 +2,7 @@ name: Mise à jour de L'actu
 
 on:
   schedule:
-    - cron: '17 */2 * * *'
+    - cron: '7,37 * * * *'
   push:
     branches: [main]
   workflow_dispatch:
@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: lactu
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   robot:
@@ -32,16 +32,20 @@ jobs:
           node-version: 20
 
       - name: Récupérer les articles
+        id: robot
         run: node scripts/update.mjs
 
       - uses: actions/configure-pages@v5
+        if: steps.robot.outputs.skip != 'true'
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.robot.outputs.skip != 'true'
         with:
           path: site
 
       - name: Publier le site
         id: deploy
+        if: steps.robot.outputs.skip != 'true'
         uses: actions/deploy-pages@v4
 
       - name: Garder le robot actif (anti-pause des 60 jours)
