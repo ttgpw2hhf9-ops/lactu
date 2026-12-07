@@ -194,7 +194,7 @@ input:focus{border-color:var(--accent)}
       <div class="item"><div class="grow">Balayer vers la gauche<small>marque l'article comme lu</small></div><span class="badge ok">Lu</span></div>
       <div class="item"><div class="grow">Balayer vers la droite<small>le garde dans « À lire »</small></div><span class="badge warn">À lire</span></div>
     </div>
-    <p class="note" style="text-align:center;margin-top:24px">L'actu · version 6</p>
+    <p class="note" style="text-align:center;margin-top:24px">L'actu · version 7</p>
   </section>
 </main>
 
@@ -487,9 +487,10 @@ async function gh(path, opts = {}, auth = true) {
   return r.status === 204 ? null : r.json();
 }
 function nextPass() {
-  const n = new Date(); n.setUTCSeconds(0, 0);
-  const t = new Date(n); t.setUTCMinutes(17);
-  while (t <= n || t.getUTCHours() % 2) t.setUTCHours(t.getUTCHours() + 1);
+  // Essais programmés à :07 et :37 ; un vrai passage n'a lieu que 1 h 50 après la dernière publication.
+  const from = Math.max(Date.now(), (data.generated || 0) + 110 * 60e3);
+  const t = new Date(from); t.setUTCSeconds(0, 0);
+  while (t.getTime() < from || (t.getUTCMinutes() !== 7 && t.getUTCMinutes() !== 37)) t.setUTCMinutes(t.getUTCMinutes() + 1);
   return t.getTime();
 }
 let wasBusy = false;
@@ -515,7 +516,7 @@ function robotState() {
   if (run && run.conclusion && run.conclusion !== 'success' && run.conclusion !== 'cancelled')
     return { cls: 'ko', html: `Robot en échec à ${hm(Date.parse(run.updated_at))} · <a href="${esc(run.html_url)}" target="_blank" rel="noopener">voir le détail</a>` };
   if (!data.generated) return { cls: '', txt: 'Robot : pas encore de passage' };
-  if (Date.now() - data.generated > 3 * 3600e3) return { cls: 'late', txt: `Robot en retard · passé ${ago(data.generated)} (GitHub a sauté un passage)` };
+  if (Date.now() - data.generated > 3 * 3600e3) return { cls: 'late', txt: `Robot en retard · passé ${ago(data.generated)} (pas de publication depuis plus de 3 h)` };
   return { cls: 'ok', txt: `${nb('Robot à jour à')}\u00a0${hm(data.generated)} · ${nb('suivant vers')}\u00a0${hm(nextPass())}` };
 }
 function renderRobot() {

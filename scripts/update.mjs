@@ -1,7 +1,7 @@
 // Robot de L'actu — Node 20, sans dépendance.
 // Lit sources.json, récupère les articles (RSS, puis secours Google Actualités → Bing Actualités),
 // fusionne avec l'historique déjà publié et écrit site/data.json (+ site/logos/).
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const ROOT = process.cwd();
@@ -191,6 +191,18 @@ async function main() {
     console.log(`Historique publié : ${prev.items?.length || 0} articles`);
   } catch (e) { console.log(`Pas d'historique publié (${e.message || e}) — on part de zéro.`); }
   const prevById = new Map((prev.items || []).map(it => [it.id, it]));
+
+  // Garde-fou (maj-07) : un essai programmé (cron) ne fait rien si la dernière publication a moins de 1 h 50.
+  // Le bouton ↻ et les dépôts font toujours un vrai passage. Aucune source n'est lue avant ce test.
+  if (process.env.GITHUB_EVENT_NAME === 'schedule' && prev.generated) {
+    const age = NOW - Number(prev.generated), MIN_GAP = 110 * 60e3;
+    if (age >= 0 && age < MIN_GAP) {
+      console.log(`Dernier passage il y a ${Math.round(age / 60e3)} min : rien à faire.`);
+      if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## L'actu — essai programmé\n\nDernier passage il y a ${Math.round(age / 60e3)} min : rien à faire.\n`);
+      if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, 'skip=true\n');
+      process.exit(0);
+    }
+  }
 
   // Collecte en parallèle
   const results = await Promise.all(sources.map(collect));
